@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="hi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rang Phod puzzle</title>
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><meta name="theme-color" content="#1d1b4b">
+<meta name="claude:search" content="An endless colour puzzle in Hindi. Tap a group of touching same-coloured tiles to pop them; bigger groups score more and earn extra moves. Played by tapping.">
+<style>
+body{margin:0;background:#1d1b4b;color:#fff;font-family:system-ui,sans-serif;text-align:center;user-select:none;-webkit-user-select:none}
+main{max-width:420px;margin:auto;padding:16px}h1{color:#ffd166;margin:4px}
+#s{display:flex;justify-content:space-around;font-size:18px;margin:10px}
+#g{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;touch-action:none}
+.t{border:0;padding:0;cursor:pointer;touch-action:manipulation;aspect-ratio:1;border-radius:12px;display:grid;place-items:center;font-size:26px;font-weight:700;color:#14122f}
+
+#m{min-height:28px;margin:10px;font-size:18px}.v{display:none}.v.show{display:block}#l{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:16px 0}#l button{padding:12px 0}#l button:disabled{opacity:.35}#l small{display:block;font-size:11px;min-height:14px}.big{display:block;width:100%;margin:12px 0;padding:16px}.logo{font-size:56px;letter-spacing:8px;margin:40px 0 0}button{font-size:18px;padding:10px 24px;border:0;border-radius:10px;background:#ffd166;color:#14122f}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body><main>
+<button id="snd" style="display:block;margin:0 0 0 auto;font-size:14px;padding:6px 12px">🔊 म्यूज़िक चालू</button>
+<section id="home" class="v show">
+<div class="logo" aria-hidden="true"><span style="color:#ff6b8b">●</span><span style="color:#ffd166">▲</span><span style="color:#5fd38d">■</span><span style="color:#6db8ff">★</span></div>
+<h1 style="font-size:48px">रंग फोड़</h1><p>टाइल फोड़ो, लेवल जीतो!</p>
+<button class="big" id="play">▶ खेलो</button><button class="big" id="lv">लेवल चुनो</button><button class="big" id="end">∞ एंडलेस मोड</button>
+<p>⭐ <b id="st">0</b> / 90 · एंडलेस बेस्ट <b id="hb">0</b></p>
+</section>
+<section id="levels" class="v"><h1>लेवल</h1><div id="l"></div><button data-home>🏠 होम</button></section>
+<section id="game" class="v"><h1 id="t"></h1><p id="h"></p>
+<div id="s"><span>स्कोर <b id="sc"></b></span><span>चाल <b id="mv"></b></span><span><span id="gl"></span> <b id="bs"></b></span></div>
+<div id="g"></div><div id="m" aria-live="polite"></div>
+<button data-home>🏠 होम</button> <button id="re">↻ दोबारा</button> <button id="nx" hidden>अगला ▶</button></section>
+</main><script>
+const N=6,C=['#ff6b8b','#ffd166','#5fd38d','#6db8ff','#c39bff'],S=['●','▲','■','★','◆'];
+const $=i=>document.getElementById(i);
+let a,score,moves,lvl=0,view='home',done=false,stars=[],best=0;
+try{best=+localStorage.getItem('rangphodbest')||0;stars=JSON.parse(localStorage.getItem('rangphodstars'))||[]}catch(e){}
+const put=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+const colors=()=>lvl===0?4:lvl<=10?3:lvl<=20?4:5;
+const goal=()=>lvl<=10?1000+(lvl-1)*200:lvl<=20?700+(lvl-11)*65:450+(lvl-21)*38;
+const rnd=()=>Math.random()*colors()|0;
+const open=()=>{let n=1;while(n<30&&stars[n-1])n++;return n};
+// music: made in the browser, no audio files
+let ac,on=true,step=0,timer;try{on=localStorage.getItem('rangphodmusic')!=='off'}catch(e){}
+const NOTES=[523,659,784,659,587,740,880,740,440,523,659,523,494,587,784,587],BASS=[131,147,110,123];
+function beep(f,len,vol,type,when=0){const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+when;o.type=type;o.frequency.value=f;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+len);o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+len)}
+function play(){if(!on||document.hidden||ac.state!=='running')return;beep(NOTES[step%16],.25,.05,'triangle');if(step%4===0)beep(BASS[step/4%4],.9,.08,'sine');step++}
+function wake(){if(!on)return;try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume();timer=timer||setInterval(play,260)}catch(e){}}
+function label(){$('snd').textContent=on?'🔊 म्यूज़िक चालू':'🔇 म्यूज़िक बंद'}
+addEventListener('click',e=>{if(e.target.id==='snd'){on=!on;put('rangphodmusic',on?'on':'off');label()}wake()},true);
+label();
+function group(i){const seen=[i];for(const x of seen){const r=x/N|0,c=x%N;for(const [p,q] of [[r-1,c],[r+1,c],[r,c-1],[r,c+1]]){const j=p*N+q;if(p>=0&&p<N&&q>=0&&q<N&&a[j]===a[i]&&!seen.includes(j))seen.push(j)}}return seen}
+function fill(){while(!a.some((v,i)=>group(i).length>1))a=a.map(rnd)}
+function show(v){view=v;for(const e of document.querySelectorAll('.v'))e.classList.toggle('show',e.id===v);
+ if(v==='home'){$('st').textContent=stars.reduce((x,y)=>x+(y||0),0);$('hb').textContent=best}
+ if(v==='levels'){$('l').innerHTML='';for(let i=1;i<=30;i++){const b=document.createElement('button');b.disabled=i>open();b.innerHTML=i+'<small>'+'⭐'.repeat(stars[i-1]||0)+'</small>';b.onclick=()=>start(i);$('l').append(b)}}
+ scrollTo(0,0)}
+function draw(){$('g').innerHTML='';a.forEach((v,i)=>{const d=document.createElement('button');d.className='t';d.textContent=S[v];d.style.background=C[v];d.onclick=()=>tap(i);$('g').append(d)});
+ $('t').textContent=lvl?'लेवल '+lvl:'एंडलेस';$('h').textContent=lvl?'15 चाल में लक्ष्य पूरा करो':'2 टाइल: 1 चाल कटेगी। 3-4: नहीं कटेगी। 5+: चाल मिलेगी!';
+ $('sc').textContent=score;$('mv').textContent=moves;$('gl').textContent=lvl?'लक्ष्य':'बेस्ट';$('bs').textContent=lvl?goal():best;
+ $('nx').hidden=!(lvl&&lvl<30&&stars[lvl-1]&&done)}
+function tap(i){if(done)return;const g=group(i),n=g.length;if(n<2){$('m').textContent='कम से कम 2 जुड़ी टाइल चाहिए';return}
+ score+=5*n*(n-1);if(on&&ac){beep(600+n*60,.15,.15,'square');beep(900+n*60,.15,.1,'square',.07)}moves+=lvl?-1:n<3?-1:n<5?0:n-4;
+ for(let c=0;c<N;c++){const k=[];for(let r=0;r<N;r++)if(!g.includes(r*N+c))k.push(a[r*N+c]);while(k.length<N)k.unshift(rnd());k.forEach((v,r)=>a[r*N+c]=v)}
+ fill();$('m').textContent=n>4?'शानदार!':'';
+ if(!lvl){if(score>best){best=score;put('rangphodbest',best)}if(moves<1){done=true;$('m').textContent='खेल खत्म! स्कोर '+score}}
+ else if(moves<1||score>=goal()*1.6){done=true;const k=score>=goal()*1.6?3:score>=goal()*1.3?2:score>=goal()?1:0;
+  if(k){stars[lvl-1]=Math.max(k,stars[lvl-1]||0);put('rangphodstars',JSON.stringify(stars));$('m').textContent='लेवल पूरा! '+'⭐'.repeat(k)}else $('m').textContent='लक्ष्य पूरा नहीं हुआ, दोबारा कोशिश करो'}
+ else if(score>=goal())$('m').textContent='लक्ष्य पूरा! बची चालों से और तारे जीतो';
+ draw()}
+function start(l){lvl=l;a=Array.from({length:36},rnd);score=0;moves=l?15:20;done=false;$('m').textContent='';fill();draw();show('game')}
+$('play').onclick=()=>start(open());$('lv').onclick=()=>show('levels');$('end').onclick=()=>start(0);
+$('re').onclick=()=>start(lvl);$('nx').onclick=()=>start(lvl+1);
+for(const b of document.querySelectorAll('[data-home]'))b.onclick=()=>show('home');
+const boot=d=>{if(d&&d.view==='game'){({a,score,moves,lvl,done}=d);draw();show('game')}else show(d&&d.view||'home')};
+window.claude?.hot?.snapshot(()=>({a,score,moves,lvl,done,view}));
+window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data);
+</script></body></html>
